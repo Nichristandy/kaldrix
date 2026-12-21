@@ -3,7 +3,7 @@
 Private, self-hosted comic library for one owner (CBR/CBZ/PDF) with a responsive PWA reader.
 Specifications live in `docs/` and are the source of truth.
 
-**Status:** Phase 1 (authentication and database) done. Library, upload, reader and PWA come in later phases.
+**Status:** Phase 2 (library and upload) done. Processing/optimization, reader and PWA come in later phases.
 
 ## Requirements
 - Node.js >= 22.12 (developed on 26.x; Docker image uses Node 24 on Debian bookworm-slim)
@@ -44,6 +44,14 @@ Persistent paths: `/app/data`, `/app/storage/{originals,cache,thumbnails}` (name
 - State-changing authenticated requests need the `X-CSRF-Token` header (returned by login/setup/status) and a same-origin `Origin`.
 - Login/setup are rate limited (10 attempts / 15 min per IP).
 - Migrations live in `server/src/database/migrations/` and run on startup.
+
+## Library and upload (Phase 2)
+- `GET /api/comics` (search `q`, `status`, `format`, `sort`, `order`, `page`, `limit`), `GET /api/comics/:id`, `POST /api/comics` (multipart field `file`).
+- Uploads are streamed with busboy to `STORAGE_DIR/originals/.tmp`, hashed (SHA-256) and size-limited on the fly, then moved atomically to `originals/<uuid>.<ext>`. The uploaded filename is display-only.
+- Format is detected from file content (ZIP, RAR4/RAR5, PDF). A mislabeled file (e.g. RAR named `.cbz`) is stored under its real format.
+- Exact duplicates (same SHA-256) are rejected with `409 DUPLICATE_COMIC`.
+- New comics are `queued`. **Processing arrives in Phase 3**; until then they stay `queued` (the bounded job queue exists but has no processor).
+- Not yet implemented (later phases): cover images, delete, rebuild cache, page/cover/original endpoints.
 
 ## Notes
 - Debian-based Node image chosen over Alpine: Sharp and RAR extraction (Phase 3) target glibc.

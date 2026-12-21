@@ -9,6 +9,9 @@ import { csrfProtection, requireAuth } from './middleware/auth.js';
 import { SqliteSessionStore } from './auth/sessionStore.js';
 import { createOwnerRepo } from './auth/ownerRepo.js';
 import { authRouter } from './auth/routes.js';
+import { createComicsRepo } from './comics/repo.js';
+import { comicsRouter } from './comics/routes.js';
+import { JobQueue } from './jobs/queue.js';
 
 export const SESSION_COOKIE = 'kaldrix.sid';
 const SESSION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
@@ -20,7 +23,7 @@ const defaultClientDist = path.resolve(here, '../../client/dist');
  * Build the Express app. Kept free of side effects (no listen, no disk access
  * except reading the built client) so it can be tested with supertest.
  */
-export function createApp({ config, logger, db, clientDist = defaultClientDist, rateLimitOptions }) {
+export function createApp({ config, logger, db, queue, clientDist = defaultClientDist, rateLimitOptions }) {
   const app = express();
   app.disable('x-powered-by');
   // Dokploy/Traefik terminates TLS in front of the app.
@@ -69,6 +72,11 @@ export function createApp({ config, logger, db, clientDist = defaultClientDist, 
   // Every other /api route is private. Unknown routes answer 401 before 404 so
   // unauthenticated callers learn nothing about the API surface.
   app.use('/api', requireAuth);
+
+  const comicsRepo = createComicsRepo(db);
+  app.locals.comicsRepo = comicsRepo;
+  const jobQueue = queue ?? new JobQueue({ concurrency: config.processingConcurrency, logger });
+  app.use('/api/comics', comicsRouter({ config, repo: comicsRepo, queue: jobQueue }));
 
   // Unknown API routes must return JSON, never the SPA shell.
   app.use('/api', notFoundHandler);

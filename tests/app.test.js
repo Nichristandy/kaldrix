@@ -2,7 +2,7 @@ import { describe, it, expect, afterAll } from 'vitest';
 import request from 'supertest';
 import { makeApp } from './helpers.js';
 
-const ctx = makeApp();
+const ctx = await makeApp();
 afterAll(() => ctx.close());
 
 describe('app', () => {

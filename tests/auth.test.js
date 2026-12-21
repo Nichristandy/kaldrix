@@ -14,7 +14,7 @@ async function setup(agent) {
 
 describe('setup', () => {
   it('works once, signs the owner in, and is then disabled', async () => {
-    ctx = makeApp();
+    ctx = await makeApp();
     const agent = request.agent(ctx.app);
     expect((await agent.get('/api/auth/status')).body).toEqual({ setupComplete: false, authenticated: false });
 
@@ -29,7 +29,7 @@ describe('setup', () => {
   });
 
   it('rejects weak passwords and bad usernames', async () => {
-    ctx = makeApp();
+    ctx = await makeApp();
     const a = await request(ctx.app).post('/api/auth/setup').send({ username: 'owner', password: 'short' });
     expect(a.status).toBe(400);
     const b = await request(ctx.app).post('/api/auth/setup').send({ username: 'bad name!', password: PASSWORD });
@@ -37,7 +37,7 @@ describe('setup', () => {
   });
 
   it('stores an Argon2id hash, never the password', async () => {
-    ctx = makeApp();
+    ctx = await makeApp();
     await setup(request(ctx.app));
     const { password_hash } = ctx.db.prepare('SELECT password_hash FROM owner').get();
     expect(password_hash.startsWith('$argon2id$')).toBe(true);
@@ -47,7 +47,7 @@ describe('setup', () => {
 
 describe('login / logout / me', () => {
   it('rejects wrong credentials with a generic error', async () => {
-    ctx = makeApp();
+    ctx = await makeApp();
     await setup(request(ctx.app));
     const wrongPw = await request(ctx.app).post('/api/auth/login').send({ username: 'owner', password: 'nope-nope-nope' });
     const wrongUser = await request(ctx.app).post('/api/auth/login').send({ username: 'ghost', password: 'nope-nope-nope' });
@@ -59,7 +59,7 @@ describe('login / logout / me', () => {
   });
 
   it('logs in with an HttpOnly cookie, regenerates the session id, and logs out', async () => {
-    ctx = makeApp();
+    ctx = await makeApp();
     await setup(request(ctx.app));
     const agent = request.agent(ctx.app);
     const pre = await agent.get('/api/auth/status');
@@ -90,7 +90,7 @@ describe('login / logout / me', () => {
   });
 
   it('rate limits repeated login attempts', async () => {
-    ctx = makeApp({ rateLimitOptions: { limit: 3 } });
+    ctx = await makeApp({ rateLimitOptions: { limit: 3 } });
     await setup(request(ctx.app)).catch(() => {});
     const statuses = [];
     for (let i = 0; i < 5; i++) {
@@ -102,7 +102,7 @@ describe('login / logout / me', () => {
 
 describe('protection', () => {
   it('rejects unauthenticated access to private and unknown API routes', async () => {
-    ctx = makeApp();
+    ctx = await makeApp();
     for (const url of ['/api/comics', '/api/settings', '/api/auth/me', '/api/does-not-exist']) {
       const res = await request(ctx.app).get(url);
       expect(res.status, url).toBe(401);
@@ -111,7 +111,7 @@ describe('protection', () => {
   });
 
   it('rejects cross-origin state-changing requests', async () => {
-    ctx = makeApp();
+    ctx = await makeApp();
     const res = await request(ctx.app)
       .post('/api/auth/setup')
       .set('Origin', 'https://evil.example')
@@ -122,7 +122,7 @@ describe('protection', () => {
   });
 
   it('sets no-store on API responses', async () => {
-    ctx = makeApp();
+    ctx = await makeApp();
     expect((await request(ctx.app).get('/api/auth/status')).headers['cache-control']).toBe('no-store');
   });
 });
@@ -130,13 +130,13 @@ describe('protection', () => {
 describe('persistence', () => {
   it('session survives an application restart when the database persists', async () => {
     const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'kaldrix-')), 'test.sqlite');
-    ctx = makeApp({ file });
+    ctx = await makeApp({ file });
     const agent = request.agent(ctx.app);
     await setup(agent);
     const cookie = (await agent.get('/api/auth/status')).request.header.Cookie ?? agent.jar.getCookies({ path: '/api', domain: '127.0.0.1', secure: false, script: false });
     ctx.close();
 
-    ctx = makeApp({ file }); // "restart": new app, same database file
+    ctx = await makeApp({ file }); // "restart": new app, same database file
     const agent2 = request.agent(ctx.app);
     agent2.jar.setCookies(Array.isArray(cookie) ? cookie.map(String) : [String(cookie)]);
     const status = await agent2.get('/api/auth/status');

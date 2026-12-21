@@ -64,6 +64,8 @@ export function loadConfig(source = process.env) {
     storage: Object.freeze({
       root: storageDir,
       originals: path.join(storageDir, 'originals'),
+      // Same volume as originals so finished uploads can be moved with an atomic rename.
+      uploadTmp: path.join(storageDir, 'originals', '.tmp'),
       cache: path.join(storageDir, 'cache'),
       thumbnails: path.join(storageDir, 'thumbnails'),
     }),

@@ -30,7 +30,11 @@ export function createErrorHandler(logger) {
       return res.status(status).json({ error: { code: 'INTERNAL_ERROR', message: 'Internal server error.' } });
     }
     res.status(status).json({
-      error: { code: code ?? 'BAD_REQUEST', message: status === 400 && !(err instanceof HttpError) ? 'Bad request.' : err.message },
+      error: {
+        code: code ?? 'BAD_REQUEST',
+        message: status === 400 && !(err instanceof HttpError) ? 'Bad request.' : err.message,
+        ...(err.details && { details: err.details }),
+      },
     });
   };
 }

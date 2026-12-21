@@ -166,3 +166,10 @@ Do not reveal database paths, environment variables, or internal diagnostics.
 - `POST /api/auth/setup` also signs the owner in. Setup/login/status responses include `csrfToken` (status only when authenticated); authenticated state-changing requests must send it as `X-CSRF-Token`. Cross-origin `Origin` headers are rejected.
 - Any `/api` route other than `/api/auth/*` returns `401 UNAUTHENTICATED` when not signed in, including unknown routes.
 - Password policy: at least 12 characters. Added env var `COOKIE_SECURE` (default true in production).
+
+## 9. Implementation notes (Phase 2)
+- `GET /api/comics` also accepts `format` (`cbr`, `cbz`, `pdf`) and returns `{ items, page, limit, total, limits }`. `limits` carries `maxUploadBytes` and accepted extensions for the client.
+- `POST /api/comics` rejects: unsupported extension or content (415 `UNSUPPORTED_TYPE` / `INVALID_FILE`), oversize (413 `FILE_TOO_LARGE`), exact duplicate (409 `DUPLICATE_COMIC`, `details.existingId`), non-multipart (415), missing file (400).
+- `comics.original_path` is relative to `STORAGE_DIR` (`originals/<id>.<ext>`). Partial uploads live in `originals/.tmp` (same volume, so the final move is an atomic rename) and are purged on startup.
+- `reading_progress` is created in migration 002 so the library can show last-read info; its routes arrive in Phase 4. `comic_pages` arrives with Phase 3.
+- Node's request timeout is disabled so large uploads on slow links can finish; the upload route is only reachable after authentication.

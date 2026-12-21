@@ -51,3 +51,35 @@ export async function logout() {
   await request('POST', '/api/auth/logout');
   csrfToken = null;
 }
+
+export async function listComics(params = {}) {
+  const query = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') query.set(k, v);
+  return request('GET', `/api/comics?${query}`);
+}
+
+/**
+ * Upload with real progress (fetch cannot report upload progress, XHR can).
+ * Resolves with the created comic; rejects with ApiError.
+ */
+export function uploadComic(file, { onProgress, signal } = {}) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/comics');
+    xhr.setRequestHeader('Accept', 'application/json');
+    if (csrfToken) xhr.setRequestHeader('X-CSRF-Token', csrfToken);
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
+    xhr.onload = () => {
+      let data = null;
+      try { data = JSON.parse(xhr.responseText); } catch { /* non-JSON error page */ }
+      if (xhr.status >= 200 && xhr.status < 300) return resolve(data.comic);
+      reject(new ApiError(xhr.status, data?.error?.code ?? 'ERROR', data?.error?.message ?? 'Upload failed.'));
+    };
+    xhr.onerror = () => reject(new ApiError(0, 'NETWORK', 'The upload was interrupted. Check your connection and try again.'));
+    xhr.onabort = () => reject(new ApiError(0, 'ABORTED', 'Upload cancelled.'));
+    signal?.addEventListener('abort', () => xhr.abort());
+    const form = new FormData();
+    form.append('file', file);
+    xhr.send(form);
+  });
+}
