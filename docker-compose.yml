@@ -1,0 +1,32 @@
+services:
+  kaldrix:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOST: 0.0.0.0
+      DATA_DIR: /app/data
+      STORAGE_DIR: /app/storage
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET (min 32 chars)}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true} # set false only for plain-HTTP local testing
+      MAX_UPLOAD_SIZE_MB: ${MAX_UPLOAD_SIZE_MB:-500}
+      IMAGE_FORMAT: ${IMAGE_FORMAT:-webp}
+      IMAGE_QUALITY: ${IMAGE_QUALITY:-88}
+      PRESERVE_IMAGE_DIMENSIONS: ${PRESERVE_IMAGE_DIMENSIONS:-true}
+      PROCESSING_CONCURRENCY: ${PROCESSING_CONCURRENCY:-1}
+    volumes:
+      - kaldrix_data:/app/data
+      - kaldrix_originals:/app/storage/originals
+      - kaldrix_cache:/app/storage/cache
+      - kaldrix_thumbnails:/app/storage/thumbnails
+    ports:
+      - "127.0.0.1:3000:3000" # local testing only; Dokploy routes via its proxy (use expose there)
+
+volumes:
+  kaldrix_data:
+  kaldrix_originals:
+  kaldrix_cache:
+  kaldrix_thumbnails:

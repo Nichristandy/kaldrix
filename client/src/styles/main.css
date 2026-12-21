@@ -1,0 +1,50 @@
+:root {
+  color-scheme: dark;
+  --bg: #0f1115;
+  --surface: #181b22;
+  --text: #e8eaf0;
+  --muted: #9aa3b2;
+  --ok: #4ade80;
+  --err: #f87171;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  color: var(--text);
+}
+main { padding: 1.5rem; text-align: center; }
+h1 { margin: 0 0 1rem; letter-spacing: 0.02em; }
+.status {
+  display: inline-block;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--muted);
+}
+.status[data-state='ok'] { color: var(--ok); }
+.status[data-state='error'] { color: var(--err); }
+
+/* Phase 1 screens */
+body { display: block; }
+h1 { font-size: 1.5rem; }
+.card { max-width: 24rem; margin: 12vh auto 0; padding: 1.5rem; background: var(--surface); border: 1px solid #262b36; border-radius: 0.75rem; text-align: left; }
+.muted { color: var(--muted); }
+.field { margin: 1rem 0; }
+label { display: block; margin-bottom: 0.35rem; font-size: 0.9rem; }
+input { width: 100%; min-height: 44px; padding: 0.5rem 0.75rem; font: inherit; color: var(--text); background: var(--bg); border: 1px solid #343b4a; border-radius: 0.5rem; }
+button { min-height: 44px; padding: 0 1rem; font: inherit; border-radius: 0.5rem; cursor: pointer; border: 1px solid #343b4a; background: transparent; color: var(--text); }
+button.primary { width: 100%; background: #6d8cff; border-color: #6d8cff; color: #0b0d12; font-weight: 600; }
+button.ghost { margin-top: 0.5rem; color: var(--muted); }
+button:disabled { opacity: 0.6; cursor: not-allowed; }
+:focus-visible { outline: 2px solid #9db2ff; outline-offset: 2px; }
+.field-error, .form-error { color: var(--err); font-size: 0.9rem; margin: 0.35rem 0; }
+.bar { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 1rem; border-bottom: 1px solid #262b36; }
+.bar button { margin: 0; }
+.empty { text-align: center; padding: 4rem 1rem; }
+@media (prefers-reduced-motion: no-preference) { button { transition: opacity 0.15s; } }
+#app { width: 100%; max-width: 64rem; margin: 0 auto; }

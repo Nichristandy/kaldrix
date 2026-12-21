@@ -1,0 +1,85 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import express from 'express';
+import session from 'express-session';
+import { healthRouter } from './routes/health.js';
+import { createErrorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { csrfProtection, requireAuth } from './middleware/auth.js';
+import { SqliteSessionStore } from './auth/sessionStore.js';
+import { createOwnerRepo } from './auth/ownerRepo.js';
+import { authRouter } from './auth/routes.js';
+
+export const SESSION_COOKIE = 'kaldrix.sid';
+const SESSION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const defaultClientDist = path.resolve(here, '../../client/dist');
+
+/**
+ * Build the Express app. Kept free of side effects (no listen, no disk access
+ * except reading the built client) so it can be tested with supertest.
+ */
+export function createApp({ config, logger, db, clientDist = defaultClientDist, rateLimitOptions }) {
+  const app = express();
+  app.disable('x-powered-by');
+  // Dokploy/Traefik terminates TLS in front of the app.
+  if (config.isProduction) app.set('trust proxy', 1);
+
+  app.use((req, res, next) => {
+    res.set({
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'Referrer-Policy': 'same-origin',
+    });
+    next();
+  });
+
+  app.use(healthRouter());
+  const sessionStore = new SqliteSessionStore(db);
+  app.locals.sessionStore = sessionStore;
+  const allowedOrigins = config.appBaseUrl ? [new URL(config.appBaseUrl).origin] : [];
+
+  // Everything under /api: no caching, JSON bodies, sessions, CSRF.
+  app.use('/api', (_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
+  app.use('/api', express.json({ limit: '100kb' }));
+  app.use(
+    '/api',
+    session({
+      name: SESSION_COOKIE,
+      secret: config.sessionSecret,
+      store: sessionStore,
+      resave: false,
+      saveUninitialized: false,
+      rolling: true,
+      cookie: {
+        httpOnly: true,
+        secure: config.cookieSecure,
+        sameSite: 'lax',
+        maxAge: SESSION_MAX_AGE_MS,
+      },
+    }),
+  );
+  app.use('/api', csrfProtection({ allowedOrigins }));
+  app.use('/api/auth', authRouter({ ownerRepo: createOwnerRepo(db), cookieName: SESSION_COOKIE, rateLimitOptions }));
+
+  // Every other /api route is private. Unknown routes answer 401 before 404 so
+  // unauthenticated callers learn nothing about the API surface.
+  app.use('/api', requireAuth);
+
+  // Unknown API routes must return JSON, never the SPA shell.
+  app.use('/api', notFoundHandler);
+
+  // The built client is public application code (no private data), so static serving is fine.
+  if (fs.existsSync(path.join(clientDist, 'index.html'))) {
+    app.use(express.static(clientDist, { index: false, maxAge: '1h' }));
+    app.get(/^(?!\/api\/).*/, (_req, res) => res.sendFile(path.join(clientDist, 'index.html')));
+  }
+
+  app.use(notFoundHandler);
+  app.use(createErrorHandler(logger));
+  return app;
+}
