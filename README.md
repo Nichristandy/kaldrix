@@ -3,7 +3,7 @@
 Private, self-hosted comic library for one owner (CBR/CBZ/PDF) with a responsive PWA reader.
 Specifications live in `docs/` and are the source of truth.
 
-**Status:** Phase 3 (processing and optimization) done. Reader (incl. PDF.js) and PWA come in later phases.
+**Status:** Phase 4 (reader and reading progress) done. PWA and deployment hardening come in later phases.
 
 ## Requirements
 - Node.js >= 22.12 (developed on 26.x; Docker image uses Node 24 on Debian bookworm-slim)
@@ -58,10 +58,16 @@ Persistent paths: `/app/data`, `/app/storage/{originals,cache,thumbnails}` (name
 - Pages are sorted naturally (`2` before `10`, across folders); non-images, `__MACOSX` and dotfiles are ignored.
 - Each page becomes WebP (quality 88, original pixel dimensions, EXIF orientation applied, metadata stripped). The source page is kept instead when it is already WebP, when a side exceeds WebP's 16383 px limit (very tall strips), or when WebP would be larger. TIFF becomes WebP (or PNG if too large).
 - Output goes to `cache/<id>/00001.webp…`; the cover to `thumbnails/<id>.webp` (max 400 px wide). Work happens in per-job temp dirs and is moved into place atomically; a failed rebuild keeps the previous cache.
-- **PDF** is rendered in the browser with PDF.js (reader in Phase 4). The server only validates it and reads the page count (pdfjs-dist); PDFs have no cover image yet.
+- **PDF** is rendered in the browser with PDF.js (see Reader below). The server only validates it and reads the page count (pdfjs-dist); PDFs have no cover image yet.
 - Failed comics keep their original. Retry or rebuild with `POST /api/comics/:id/rebuild-cache` (the library shows "Retry processing" on failed cards).
 - `GET /api/comics/:id/cover` and `GET /api/comics/:id/original` (authenticated, supports Range requests).
 - Compare WebP settings on your own pages: `node tools/compare-quality.js <folder-of-pages>` (sizes and PSNR for several qualities and lossless).
 
 ## Notes
 - Debian-based Node image chosen over Alpine: Sharp and RAR extraction (Phase 3) target glibc.
+
+## Reader (Phase 4)
+- Open a ready comic from the library (`/read/<id>`). It resumes at the last saved page, on any signed-in device.
+- Keyboard: arrows / PageUp / PageDown, Home / End, `+` `-` `0` zoom, `f` fullscreen. Touch: swipe to turn pages, pinch to zoom, tap to hide the bars. Mouse: Ctrl+wheel or double-click to zoom, drag to pan. Fit width or fit page (remembered per browser).
+- Only the current page and its neighbours are loaded; PDFs render one page at a time with PDF.js (loaded only when a PDF is opened).
+- Progress is saved shortly after each page turn and when you leave; a small "Progress not saved" note shows if the server is unreachable.

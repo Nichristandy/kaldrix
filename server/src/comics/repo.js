@@ -88,6 +88,19 @@ export function createComicsRepo(db) {
 
     pages: (id) => db.prepare('SELECT * FROM comic_pages WHERE comic_id = ? ORDER BY page_number').all(id),
 
+    getPage: (id, pageNumber) =>
+      db.prepare('SELECT * FROM comic_pages WHERE comic_id = ? AND page_number = ?').get(id, pageNumber),
+
+    getProgress: (id) => db.prepare('SELECT current_page, updated_at FROM reading_progress WHERE comic_id = ?').get(id),
+
+    saveProgress(id, currentPage) {
+      const updatedAt = new Date().toISOString();
+      db.prepare(`INSERT INTO reading_progress (comic_id, current_page, updated_at) VALUES (?, ?, ?)
+        ON CONFLICT(comic_id) DO UPDATE SET current_page = excluded.current_page, updated_at = excluded.updated_at`)
+        .run(id, currentPage, updatedAt);
+      return { currentPage, updatedAt };
+    },
+
     /** Only finished comics (ready or failed) can be queued again. Returns true if queued. */
     requeue: (id) =>
       db.prepare("UPDATE comics SET status = 'queued', processing_error = NULL, updated_at = ? WHERE id = ? AND status IN ('ready', 'failed')")

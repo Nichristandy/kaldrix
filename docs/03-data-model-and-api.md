@@ -171,7 +171,7 @@ Do not reveal database paths, environment variables, or internal diagnostics.
 - `GET /api/comics` also accepts `format` (`cbr`, `cbz`, `pdf`) and returns `{ items, page, limit, total, limits }`. `limits` carries `maxUploadBytes` and accepted extensions for the client.
 - `POST /api/comics` rejects: unsupported extension or content (415 `UNSUPPORTED_TYPE` / `INVALID_FILE`), oversize (413 `FILE_TOO_LARGE`), exact duplicate (409 `DUPLICATE_COMIC`, `details.existingId`), non-multipart (415), missing file (400).
 - `comics.original_path` is relative to `STORAGE_DIR` (`originals/<id>.<ext>`). Partial uploads live in `originals/.tmp` (same volume, so the final move is an atomic rename) and are purged on startup.
-- `reading_progress` is created in migration 002 so the library can show last-read info; its routes arrive in Phase 4. `comic_pages` arrives with Phase 3.
+- `reading_progress` is created in migration 002 so the library can show last-read info; its routes are described in section 10. `comic_pages` arrived with Phase 3.
 - Node's request timeout is disabled so large uploads on slow links can finish; the upload route is only reachable after authentication.
 
 ## 10. Implementation notes (Phase 3)
@@ -181,3 +181,9 @@ Do not reveal database paths, environment variables, or internal diagnostics.
 - Comic DTO gains `hasCover`. Processing failures expose a short, safe `processingError`; details go to the server log.
 - New env vars: `ARCHIVE_MAX_ENTRIES`, `ARCHIVE_MAX_UNCOMPRESSED_MB`, `ARCHIVE_MAX_PAGE_MB`. `PRESERVE_IMAGE_DIMENSIONS=false` is rejected at startup until resizing exists.
 - Each storage directory is a separate Docker volume and `rename()` cannot cross volumes, so temp files live on the destination volume (`originals/.tmp`, `cache/.tmp`, hidden staging files in `thumbnails/`).
+
+## 10. Implementation notes (Phase 4)
+- `GET /api/comics/:comicId/pages/:pageNumber` serves the cached WebP/original-format page with its stored `Content-Type`, `Cache-Control: private, max-age=86400` and an ETag. The client appends `?v=<comic.updatedAt>` so a rebuilt cache never serves stale pages. `pageNumber` must be a plain positive integer within `1..pageCount` (otherwise 404). A comic that is not `ready` returns 409 `NOT_READY`. PDFs have no page rows: they return 404 and the reader streams `/original` with PDF.js instead.
+- `GET /api/comics/:comicId/progress` returns `{ currentPage, updatedAt }`; with no saved progress it returns `{ currentPage: 1, updatedAt: null }`.
+- `PUT /api/comics/:comicId/progress` accepts `{ currentPage }` (integer, `1..pageCount`; else 400 `VALIDATION_ERROR`; 409 `NOT_READY` before processing). It upserts, last write wins, and requires the CSRF token. Progress is deleted with its comic (FK cascade).
+- Client routes: `/read/<comic uuid>` (the route guard still applies). The reader keeps at most about 4 page images in memory (1 behind, 2 ahead; 1 ahead on small screens or Save-Data) and aborts requests that leave the window. Progress is saved after 800 ms of no page change and flushed when the tab is hidden, the page closes, or the reader is left (`fetch` with `keepalive`).

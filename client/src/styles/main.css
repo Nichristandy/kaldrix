@@ -81,3 +81,28 @@ progress { width: 100%; height: 0.75rem; margin-top: 1rem; }
 .cover { overflow: hidden; }
 .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .small-btn { min-height: 36px; padding: 0 0.75rem; margin: 0.25rem 0 0; font-size: 0.85rem; }
+
+/* Phase 4: reader */
+.comic-link { display: block; color: inherit; text-decoration: none; border-radius: 0.5rem; }
+.comic-link:hover .cover { border-color: #6d8cff; }
+body.reading { overflow: hidden; background: #000; }
+body.reading #app { max-width: none; }
+.reader { position: fixed; inset: 0; display: flex; flex-direction: column; background: #000; color: var(--text); text-align: left; }
+.reader.ui-hidden .reader-bar { display: none; }
+.reader-bar { display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0.75rem; background: rgba(15, 17, 21, 0.96); flex: none; }
+.reader-top { border-bottom: 1px solid #262b36; }
+.reader-bottom { border-top: 1px solid #262b36; flex-wrap: wrap; justify-content: center; }
+.reader-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.reader-indicator, .reader-zoom { font-variant-numeric: tabular-nums; color: var(--muted); min-width: 3.5rem; text-align: center; }
+.reader-save { color: #fbbf24; font-size: 0.8rem; }
+.rbtn { min-height: 44px; min-width: 44px; padding: 0 0.85rem; margin: 0; font-size: 0.95rem; }
+.reader-slider { flex: 1 1 8rem; min-width: 6rem; min-height: 44px; accent-color: #6d8cff; }
+.stage-wrap { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; }
+.stage { flex: 1; min-width: 0; min-height: 0; display: flex; overflow: auto; outline: none; touch-action: pan-y; overscroll-behavior: contain; user-select: none; -webkit-user-select: none; }
+.stage > * { margin: auto; flex: none; }
+.stage.zoomed { cursor: grab; }
+.page-image { display: block; max-width: none; image-rendering: auto; }
+.page-pdf { background: #fff; }
+.reader-msg { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 0.75rem; align-items: center; justify-content: center; pointer-events: none; text-align: center; padding: 1rem; }
+.reader-msg button { pointer-events: auto; }
+.reader-msg:not([hidden]) { background: rgba(0, 0, 0, 0.35); }

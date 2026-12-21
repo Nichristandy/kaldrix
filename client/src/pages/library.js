@@ -8,10 +8,15 @@ const ACTIVE = new Set(['uploading', 'queued', 'processing']);
 
 function comicCard(c, { onRetry }) {
   const meta = [c.format.toUpperCase(), c.pageCount ? `${c.pageCount} pages` : null, formatBytes(c.sizeBytes)].filter(Boolean).join(' · ');
+  const cover = h('div', { class: 'cover', 'aria-hidden': 'true' },
+    c.hasCover ? h('img', { src: `/api/comics/${c.id}/cover?v=${encodeURIComponent(c.updatedAt)}`, alt: '', loading: 'lazy', decoding: 'async' }) : c.format.toUpperCase());
+  const heading = h('h3', { class: 'comic-title', title: c.title }, c.title);
+  // Only finished comics can be opened; the link wraps the cover and title.
+  const opener = c.status === 'ready' && c.pageCount
+    ? h('a', { class: 'comic-link', href: `/read/${c.id}`, 'data-link': true, 'aria-label': `${c.progress ? 'Continue' : 'Read'} ${c.title}` }, cover, heading)
+    : h('div', {}, cover, heading);
   return h('li', { class: 'comic' },
-    h('div', { class: 'cover', 'aria-hidden': 'true' },
-      c.hasCover ? h('img', { src: `/api/comics/${c.id}/cover?v=${encodeURIComponent(c.updatedAt)}`, alt: '', loading: 'lazy', decoding: 'async' }) : c.format.toUpperCase()),
-    h('h3', { class: 'comic-title', title: c.title }, c.title),
+    opener,
     h('p', { class: 'muted small' }, meta),
     c.status !== 'ready' && h('span', { class: `badge badge-${c.status}` }, STATUS_LABELS[c.status] + (c.status === 'failed' ? ' ✕' : c.status === 'queued' || c.status === 'processing' ? ' …' : '')),
     c.status === 'failed' && c.processingError && h('p', { class: 'form-error small' }, c.processingError),

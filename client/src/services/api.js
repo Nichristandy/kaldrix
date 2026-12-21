@@ -89,3 +89,35 @@ export async function rebuildCache(id) {
   const data = await request('POST', `/api/comics/${id}/rebuild-cache`);
   return data.comic;
 }
+
+export async function getComic(id) {
+  const data = await request('GET', `/api/comics/${id}`);
+  return data.comic;
+}
+
+/** Fetch one optimized page as a Blob (the reader owns and revokes the object URL). */
+export async function fetchPageBlob(id, pageNumber, { version, signal } = {}) {
+  let res;
+  try {
+    res = await fetch(`/api/comics/${id}/pages/${pageNumber}?v=${version ?? ''}`, { credentials: 'same-origin', signal });
+  } catch (err) {
+    if (err.name === 'AbortError') throw err;
+    throw new ApiError(0, 'NETWORK', 'Cannot reach the server. Check your connection and try again.');
+  }
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    throw new ApiError(res.status, data?.error?.code ?? 'ERROR', data?.error?.message ?? 'The page could not be loaded.');
+  }
+  return res.blob();
+}
+
+/** Save the current page. `keepalive` lets the request finish while the page is closing. */
+export async function saveProgress(id, currentPage, { keepalive = false } = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
+  const res = await fetch(`/api/comics/${id}/progress`, {
+    method: 'PUT', headers, credentials: 'same-origin', keepalive, body: JSON.stringify({ currentPage }),
+  });
+  if (!res.ok) throw new ApiError(res.status, 'PROGRESS', 'Progress could not be saved.');
+  return res.json();
+}

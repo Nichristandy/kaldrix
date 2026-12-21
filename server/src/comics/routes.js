@@ -22,6 +22,8 @@ const listQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(24),
 });
 
+const progressBody = z.object({ currentPage: z.number().int().min(1).max(10_000_000) });
+
 function titleFrom(filename) {
   const title = path.basename(filename, path.extname(filename)).trim().slice(0, 200);
   return title || 'Untitled';
@@ -119,6 +121,37 @@ export function comicsRouter({ config, repo, queue }) {
     if (!row.cover_path) throw new HttpError(404, 'NOT_FOUND', 'This comic has no cover yet.');
     // Clients add ?v=<updatedAt>, so the URL changes whenever the cover is regenerated.
     sendStored(res, row.cover_path, { 'Cache-Control': 'private, max-age=86400' });
+  });
+
+  // One optimized page. The URL carries only comic id and page number, never a path.
+  router.get('/:comicId/pages/:pageNumber', (req, res) => {
+    const row = findComic(req.params.comicId);
+    if (row.source_format === 'pdf') {
+      throw new HttpError(404, 'NOT_FOUND', 'PDF pages are rendered in the browser from the original file.');
+    }
+    if (row.status !== 'ready') throw new HttpError(409, 'NOT_READY', 'This comic has not been processed yet.');
+    const n = /^[1-9]\d{0,6}$/.test(req.params.pageNumber) ? Number(req.params.pageNumber) : 0;
+    const page = n >= 1 && n <= row.page_count ? repo.getPage(row.id, n) : undefined;
+    if (!page) throw new HttpError(404, 'NOT_FOUND', 'Page not found.');
+    // Clients add ?v=<updatedAt>, so a rebuilt cache gets fresh URLs. Private: never a shared cache.
+    sendStored(res, page.relative_path, { 'Content-Type': page.mime_type, 'Cache-Control': 'private, max-age=86400' });
+  });
+
+  router.get('/:comicId/progress', (req, res) => {
+    const row = findComic(req.params.comicId);
+    const progress = repo.getProgress(row.id);
+    res.json({ currentPage: progress?.current_page ?? 1, updatedAt: progress?.updated_at ?? null });
+  });
+
+  router.put('/:comicId/progress', (req, res) => {
+    const row = findComic(req.params.comicId);
+    const parsed = progressBody.safeParse(req.body);
+    if (!parsed.success) throw new HttpError(400, 'VALIDATION_ERROR', 'currentPage must be a whole number of 1 or more.');
+    if (!row.page_count) throw new HttpError(409, 'NOT_READY', 'This comic has not been processed yet.');
+    if (parsed.data.currentPage > row.page_count) {
+      throw new HttpError(400, 'VALIDATION_ERROR', `currentPage must be between 1 and ${row.page_count}.`);
+    }
+    res.json(repo.saveProgress(row.id, parsed.data.currentPage));
   });
 
   // Authenticated original download; also what PDF.js reads (Range requests are supported).
