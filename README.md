@@ -3,7 +3,7 @@
 Private, self-hosted comic library for one owner (CBR/CBZ/PDF) with a responsive PWA reader.
 Specifications live in `docs/` and are the source of truth.
 
-**Status:** Phase 5 (PWA and polish) done. Dokploy deployment and backup guides come in Phase 6.
+**Status:** Phase 6 (Dokploy deployment, backup and restore) implemented and tested locally. A real deployment on your server is the remaining check: see the go-live checklist in `docs/07-dokploy-deployment-guide.md`.
 
 ## Requirements
 - Node.js >= 22.12 (developed on 26.x; Docker image uses Node 24 on Debian bookworm-slim)
@@ -78,3 +78,9 @@ Persistent paths: `/app/data`, `/app/storage/{originals,cache,thumbnails}` (name
 - Offline, the app opens and says a connection is needed; reading comics offline is not part of the MVP.
 - After a new deploy, an "update available" banner offers a one-click refresh.
 - `npm run dev` does not register the service worker. To try it, use `npm run build` then `npm start`.
+
+## Deploy, backup, restore (Phase 6)
+- Full guide: [docs/07-dokploy-deployment-guide.md](docs/07-dokploy-deployment-guide.md) (Dokploy setup, environment table, HTTPS/proxy notes, go-live checklist).
+- `SESSION_SECRET` must be generated per deployment and kept out of the repository. The app refuses placeholder or previously published values in production.
+- Backup (safe while running): `npm run backup -- --out <folder>`. Restore into stopped/empty storage: `npm run restore -- --from <folder> --force`. In Docker use `node server/src/cli/backup.js --out /app/backup` inside the container.
+- Local container test: `docker compose up --build` (publishes 127.0.0.1:3000 through `docker-compose.override.yml`; set `SESSION_SECRET` and `COOKIE_SECURE=false`).

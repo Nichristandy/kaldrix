@@ -101,3 +101,13 @@ Use SQLite's online backup mechanism or stop the app before copying the database
 - Test restoration from backup.
 - Keep Node.js and dependencies patched.
 - Never expose SQLite, storage directories, or internal ports directly to the public internet.
+
+## 8. Implementation notes (Phase 6)
+- The step-by-step Dokploy guide, environment table, backup and restore procedures live in
+  [07-dokploy-deployment-guide.md](07-dokploy-deployment-guide.md).
+- Added since the baseline above: `COOKIE_SECURE`, `TRUST_PROXY`, `ARCHIVE_*` variables; a fifth volume
+  `kaldrix_backups` mounted at `/app/backup`; `docker-compose.yml` uses `expose` (no host port) and
+  `docker-compose.override.yml` publishes `127.0.0.1:3000` for local testing only.
+- Backup: `node server/src/cli/backup.js` (SQLite online backup + incremental copy of originals). Restore:
+  `node server/src/cli/restore.js` (verifies SHA-256 of originals, clears sessions, queues rebuilds). Both are
+  also available as `npm run backup` and `npm run restore`.

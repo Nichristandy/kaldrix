@@ -12,6 +12,7 @@ services:
       STORAGE_DIR: /app/storage
       SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET (min 32 chars)}
       COOKIE_SECURE: ${COOKIE_SECURE:-true} # set false only for plain-HTTP local testing
+      TRUST_PROXY: ${TRUST_PROXY:-1} # proxy hops to trust (Dokploy Traefik = 1; Cloudflare in front of it = 2)
       MAX_UPLOAD_SIZE_MB: ${MAX_UPLOAD_SIZE_MB:-500}
       IMAGE_FORMAT: ${IMAGE_FORMAT:-webp}
       IMAGE_QUALITY: ${IMAGE_QUALITY:-88}
@@ -25,11 +26,15 @@ services:
       - kaldrix_originals:/app/storage/originals
       - kaldrix_cache:/app/storage/cache
       - kaldrix_thumbnails:/app/storage/thumbnails
-    ports:
-      - "127.0.0.1:3000:3000" # local testing only; Dokploy routes via its proxy (use expose there)
+      - kaldrix_backups:/app/backup # target of `npm run backup` (see docs/05)
+    # No host port: the reverse proxy (Dokploy/Traefik) reaches the container on its internal port.
+    # For local testing docker-compose.override.yml publishes 127.0.0.1:3000 automatically.
+    expose:
+      - "3000"
 
 volumes:
   kaldrix_data:
   kaldrix_originals:
   kaldrix_cache:
   kaldrix_thumbnails:
+  kaldrix_backups:

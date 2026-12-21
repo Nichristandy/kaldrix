@@ -6,3 +6,7 @@ storage
 .git
 *.log
 tests
+docs
+tools
+*.md
+docker-compose*.yml

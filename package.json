@@ -14,7 +14,9 @@
     "build": "vite build --config client/vite.config.js",
     "start": "node server/src/index.js",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "backup": "node server/src/cli/backup.js",
+    "restore": "node server/src/cli/restore.js"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.2.2",

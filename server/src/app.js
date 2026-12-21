@@ -26,8 +26,9 @@ const defaultClientDist = path.resolve(here, '../../client/dist');
 export function createApp({ config, logger, db, queue, repo, clientDist = defaultClientDist, rateLimitOptions }) {
   const app = express();
   app.disable('x-powered-by');
-  // Dokploy/Traefik terminates TLS in front of the app.
-  if (config.isProduction) app.set('trust proxy', 1);
+  // Dokploy/Traefik terminates TLS in front of the app: trust exactly that many hops, no more
+  // (a client cannot spoof its IP by sending its own X-Forwarded-For).
+  if (config.trustProxy) app.set('trust proxy', config.trustProxy);
 
   app.use((req, res, next) => {
     res.set({

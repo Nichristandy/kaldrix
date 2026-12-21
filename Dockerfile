@@ -22,7 +22,7 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY --from=build /app/client/dist ./client/dist
 COPY package.json ./
 COPY server ./server
-RUN mkdir -p /app/data /app/storage/originals /app/storage/cache /app/storage/thumbnails \
+RUN mkdir -p /app/data /app/storage/originals /app/storage/cache /app/storage/thumbnails /app/backup \
  && chown -R node:node /app
 USER node
 EXPOSE 3000

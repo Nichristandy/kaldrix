@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { z } from 'zod';
 
@@ -6,6 +7,13 @@ const booleanString = (fallback) =>
     .enum(['true', 'false'])
     .default(fallback)
     .transform((v) => v === 'true');
+
+// Secrets that must never run in production: the .env.example placeholder, and a value that was
+// accidentally committed earlier (kept only as a hash so it is not repeated here).
+const REFUSED_SECRET_SHA256 = ['48d05360bcee04864d24e78e7e00408cc3703e290ba163e6463b7ac9692aca49'];
+function isKnownExampleSecret(secret) {
+  return secret.startsWith('change-me') || REFUSED_SECRET_SHA256.includes(crypto.createHash('sha256').update(secret.trim()).digest('hex'));
+}
 
 const schema = z
   .object({
@@ -16,6 +24,7 @@ const schema = z
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
     SESSION_SECRET: z.string().optional(),
     COOKIE_SECURE: z.enum(['true', 'false']).optional(),
+    TRUST_PROXY: z.coerce.number().int().min(0).max(5).optional(),
     DATA_DIR: z.string().min(1).default('./data'),
     STORAGE_DIR: z.string().min(1).default('./storage'),
     MAX_UPLOAD_SIZE_MB: z.coerce.number().int().min(1).max(10240).default(500),
@@ -36,7 +45,13 @@ const schema = z
       });
     }
     if (env.NODE_ENV === 'production') {
-      if (!env.SESSION_SECRET || env.SESSION_SECRET.length < 32) {
+      if (env.SESSION_SECRET && isKnownExampleSecret(env.SESSION_SECRET)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['SESSION_SECRET'],
+          message: 'is a placeholder or a value that was published in the repository; generate a new random secret',
+        });
+      } else if (!env.SESSION_SECRET || env.SESSION_SECRET.length < 32) {
         ctx.addIssue({
           code: 'custom',
           path: ['SESSION_SECRET'],
@@ -68,6 +83,8 @@ export function loadConfig(source = process.env) {
     // Dev/test fallback only; production validation above requires a real secret.
     sessionSecret: env.SESSION_SECRET ?? 'kaldrix-development-only-secret-do-not-use',
     // Secure cookies by default in production (needs HTTPS via the reverse proxy).
+    // Number of proxy hops to trust for client IP / protocol / host (Dokploy's Traefik = 1).
+    trustProxy: env.TRUST_PROXY ?? (env.NODE_ENV === 'production' ? 1 : 0),
     cookieSecure: env.COOKIE_SECURE ? env.COOKIE_SECURE === 'true' : env.NODE_ENV === 'production',
     dataDir: path.resolve(env.DATA_DIR),
     databaseFile: path.join(path.resolve(env.DATA_DIR), 'kaldrix.sqlite'),

@@ -1,0 +1,6 @@
+# Loaded automatically by plain `docker compose up` for local testing only.
+# Not used in production: Dokploy runs docker-compose.yml and routes through Traefik.
+services:
+  kaldrix:
+    ports:
+      - "127.0.0.1:3000:3000"
