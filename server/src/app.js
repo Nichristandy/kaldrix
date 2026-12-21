@@ -42,6 +42,8 @@ export function createApp({ config, logger, db, queue, repo, clientDist = defaul
   const sessionStore = new SqliteSessionStore(db);
   app.locals.sessionStore = sessionStore;
   const allowedOrigins = config.appBaseUrl ? [new URL(config.appBaseUrl).origin] : [];
+  // The Vite dev server proxies /api from another port, so the browser's Origin differs from Host.
+  if (!config.isProduction) allowedOrigins.push('http://localhost:5173', 'http://127.0.0.1:5173');
 
   // Everything under /api: no caching, JSON bodies, sessions, CSRF.
   app.use('/api', (_req, res, next) => {

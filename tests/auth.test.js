@@ -143,3 +143,15 @@ describe('persistence', () => {
     expect(status.body.authenticated).toBe(true);
   });
 });
+
+describe('development proxy', () => {
+  it('accepts the Vite dev server origin outside production, still rejects others', async () => {
+    ctx = await makeApp();
+    const ok = await request(ctx.app).post('/api/auth/setup').set('Origin', 'http://localhost:5173')
+      .send({ username: 'owner', password: PASSWORD });
+    expect(ok.status).toBe(201);
+    const bad = await request(ctx.app).post('/api/auth/login').set('Origin', 'http://localhost:5174')
+      .send({ username: 'owner', password: PASSWORD });
+    expect(bad.status).toBe(403);
+  });
+});
