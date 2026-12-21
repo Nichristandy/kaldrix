@@ -46,7 +46,7 @@ export function readerPage({ comicId, onExit, onAuthLost }) {
   const zoomOut = h('button', { type: 'button', class: 'rbtn', 'aria-label': 'Zoom out', onclick: () => setZoom(state.zoom - ZOOM_STEP) }, '−');
   const zoomIn = h('button', { type: 'button', class: 'rbtn', 'aria-label': 'Zoom in', onclick: () => setZoom(state.zoom + ZOOM_STEP) }, '+');
   const zoomLabel = h('span', { class: 'reader-zoom', 'aria-live': 'polite' });
-  const fsBtn = h('button', { type: 'button', class: 'rbtn', onclick: () => toggleFullscreen(), hidden: !document.fullscreenEnabled }, 'Fullscreen');
+  const fsBtn = h('button', { type: 'button', class: 'rbtn fs-btn', onclick: () => toggleFullscreen(), hidden: !document.fullscreenEnabled }, 'Fullscreen');
   const bottom = h('footer', { class: 'reader-bar reader-bottom' }, prev, slider, next, fitBtn, zoomOut, zoomLabel, zoomIn, fsBtn);
 
   const root = h('div', { class: 'reader' }, top, h('div', { class: 'stage-wrap' }, stage, message), bottom);

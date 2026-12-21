@@ -13,7 +13,7 @@ import { createProcessor } from '../server/src/processing/processor.js';
 
 export const PASSWORD = 'correct horse battery';
 
-export async function makeApp({ file = ':memory:', rateLimitOptions, env = {}, queue, autoProcess = false } = {}) {
+export async function makeApp({ file = ':memory:', rateLimitOptions, env = {}, queue, autoProcess = false, clientDist = '/nonexistent' } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kaldrix-test-'));
   const config = loadConfig({
     NODE_ENV: 'test',
@@ -28,7 +28,7 @@ export async function makeApp({ file = ':memory:', rateLimitOptions, env = {}, q
   const repo = createComicsRepo(db);
   const processor = createProcessor({ config, repo, logger });
   const app = createApp({
-    config, logger, db, repo, rateLimitOptions, clientDist: '/nonexistent',
+    config, logger, db, repo, rateLimitOptions, clientDist,
     // Tests call `processor(id)` directly for determinism unless autoProcess is set.
     queue: queue ?? new JobQueue({ concurrency: 1, logger, processor: autoProcess ? processor : null }),
   });

@@ -6,6 +6,7 @@ import { libraryPage } from './pages/library.js';
 import { readerPage } from './pages/reader.js';
 import { navigate, onNavigate } from './router.js';
 import { h } from './utils/dom.js';
+import { registerServiceWorker } from './pwa.js';
 
 const app = document.getElementById('app');
 let destroyCurrent = null;
@@ -25,8 +26,10 @@ async function route() {
   try {
     status = await getStatus();
   } catch (err) {
-    render(h('main', { class: 'card' }, h('h1', {}, 'Kaldrix'),
-      h('p', { class: 'form-error', role: 'alert' }, err instanceof ApiError ? err.message : 'Cannot reach the server.'),
+    render(h('main', { class: 'card route-error' }, h('h1', {}, 'Kaldrix'),
+      h('p', { class: 'form-error', role: 'alert' }, !navigator.onLine
+        ? "You're offline. Kaldrix needs a connection to load your library and comics."
+        : err instanceof ApiError ? err.message : 'Cannot reach the server.'),
       h('button', { class: 'primary', type: 'button', onclick: route }, 'Try again')));
     return;
   }
@@ -47,4 +50,6 @@ async function route() {
 }
 
 onNavigate(route);
+addEventListener('online', () => { if (document.querySelector('.route-error')) route(); });
 route();
+registerServiceWorker();

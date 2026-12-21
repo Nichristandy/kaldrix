@@ -85,8 +85,21 @@ export function createApp({ config, logger, db, queue, repo, clientDist = defaul
 
   // The built client is public application code (no private data), so static serving is fine.
   if (fs.existsSync(path.join(clientDist, 'index.html'))) {
-    app.use(express.static(clientDist, { index: false, maxAge: '1h' }));
-    app.get(/^(?!\/api\/).*/, (_req, res) => res.sendFile(path.join(clientDist, 'index.html')));
+    app.use(express.static(clientDist, {
+      index: false,
+      // Hashed build files never change; the service worker, manifest and offline page must stay fresh.
+      setHeaders(res, file) {
+        const name = path.basename(file);
+        if (['service-worker.js', 'manifest.webmanifest', 'offline.html'].includes(name)) res.set('Cache-Control', 'no-cache');
+        else if (file.includes(`${path.sep}assets${path.sep}`)) res.set('Cache-Control', 'public, max-age=31536000, immutable');
+        else res.set('Cache-Control', 'public, max-age=3600');
+      },
+    }));
+    // SPA routes only: a missing file (/assets/x.js, /x.png) must be a real 404, never the HTML shell.
+    app.get(/^(?!\/api\/|\/assets\/)[^.]*$/, (_req, res) => {
+      res.set('Cache-Control', 'no-cache');
+      res.sendFile(path.join(clientDist, 'index.html'));
+    });
   }
 
   app.use(notFoundHandler);

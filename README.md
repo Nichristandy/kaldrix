@@ -3,7 +3,7 @@
 Private, self-hosted comic library for one owner (CBR/CBZ/PDF) with a responsive PWA reader.
 Specifications live in `docs/` and are the source of truth.
 
-**Status:** Phase 4 (reader and reading progress) done. PWA and deployment hardening come in later phases.
+**Status:** Phase 5 (PWA and polish) done. Dokploy deployment and backup guides come in Phase 6.
 
 ## Requirements
 - Node.js >= 22.12 (developed on 26.x; Docker image uses Node 24 on Debian bookworm-slim)
@@ -71,3 +71,10 @@ Persistent paths: `/app/data`, `/app/storage/{originals,cache,thumbnails}` (name
 - Keyboard: arrows / PageUp / PageDown, Home / End, `+` `-` `0` zoom, `f` fullscreen. Touch: swipe to turn pages, pinch to zoom, tap to hide the bars. Mouse: Ctrl+wheel or double-click to zoom, drag to pan. Fit width or fit page (remembered per browser).
 - Only the current page and its neighbours are loaded; PDFs render one page at a time with PDF.js (loaded only when a PDF is opened).
 - Progress is saved shortly after each page turn and when you leave; a small "Progress not saved" note shows if the server is unreachable.
+
+## Install as an app (Phase 5)
+- Production builds are installable (Chrome/Edge: install icon in the address bar; Android: "Install app"; iOS: Share > Add to Home Screen). Browsers only offer this on HTTPS or on `localhost`.
+- The service worker caches only the app shell. Comic data, covers and pages are never stored by it, so nothing private stays on the device after you log out.
+- Offline, the app opens and says a connection is needed; reading comics offline is not part of the MVP.
+- After a new deploy, an "update available" banner offers a one-click refresh.
+- `npm run dev` does not register the service worker. To try it, use `npm run build` then `npm start`.
