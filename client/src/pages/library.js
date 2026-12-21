@@ -109,10 +109,11 @@ export function libraryPage({ onLogout }) {
     } else if (state.loading && !state.items.length) {
       message.replaceChildren(h('p', { class: 'muted', role: 'status' }, 'Loading your library…'));
     } else if (!state.items.length) {
-      message.replaceChildren(filtered
-        ? h('p', { class: 'muted' }, 'No comics match these filters.')
+      const nodes = filtered
+        ? [h('p', { class: 'muted' }, 'No comics match these filters.')]
         : [h('h2', {}, 'Your library is empty'), h('p', { class: 'muted' }, 'Upload a CBZ, CBR or PDF to get started.'),
-           h('button', { type: 'button', class: 'primary inline', disabled: !uploadDialog, onclick: () => uploadDialog?.open() }, 'Upload a comic')]);
+          h('button', { type: 'button', class: 'primary inline', disabled: !uploadDialog, onclick: () => uploadDialog?.open() }, 'Upload a comic')];
+      message.replaceChildren(...nodes);
     } else message.replaceChildren();
     message.hidden = !message.childNodes.length;
     more.hidden = state.items.length >= state.total;
