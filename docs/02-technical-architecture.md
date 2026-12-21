@@ -160,3 +160,7 @@ Important:
 - Failed jobs retain original files for retry.
 - Cache rebuild does not delete the original.
 - Use atomic file operations where practical.
+
+## 10. Implementation decisions (Phase 3)
+- CBZ: `yauzl` (central directory is read and validated before any extraction). CBR: `node-unrar-js` (official unrar compiled to WASM; no system binary, works on Debian and Alpine). PDF: `pdfjs-dist` on the server only for validation and page count; rendering is in the browser.
+- Image policy details: see README "Processing". Quality 88 / lossless comparison must still be done on real pages with `tools/compare-quality.js`. On synthetic clean line art, lossless WebP was smaller than lossy q88, which is the case the policy above warns about.

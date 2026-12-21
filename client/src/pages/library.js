@@ -1,19 +1,21 @@
 import { h } from '../utils/dom.js';
-import { listComics, logout } from '../services/api.js';
+import { listComics, logout, rebuildCache } from '../services/api.js';
 import { createUploadDialog } from '../components/uploadDialog.js';
 import { STATUS_LABELS, formatBytes } from '../utils/format.js';
 
 const PAGE_SIZE = 24;
 const ACTIVE = new Set(['uploading', 'queued', 'processing']);
 
-function comicCard(c) {
+function comicCard(c, { onRetry }) {
   const meta = [c.format.toUpperCase(), c.pageCount ? `${c.pageCount} pages` : null, formatBytes(c.sizeBytes)].filter(Boolean).join(' · ');
   return h('li', { class: 'comic' },
-    h('div', { class: 'cover', 'aria-hidden': 'true' }, c.format.toUpperCase()),
+    h('div', { class: 'cover', 'aria-hidden': 'true' },
+      c.hasCover ? h('img', { src: `/api/comics/${c.id}/cover?v=${encodeURIComponent(c.updatedAt)}`, alt: '', loading: 'lazy', decoding: 'async' }) : c.format.toUpperCase()),
     h('h3', { class: 'comic-title', title: c.title }, c.title),
     h('p', { class: 'muted small' }, meta),
     c.status !== 'ready' && h('span', { class: `badge badge-${c.status}` }, STATUS_LABELS[c.status] + (c.status === 'failed' ? ' ✕' : c.status === 'queued' || c.status === 'processing' ? ' …' : '')),
     c.status === 'failed' && c.processingError && h('p', { class: 'form-error small' }, c.processingError),
+    c.status === 'failed' && h('button', { type: 'button', class: 'ghost small-btn', onclick: (e) => onRetry(c, e.currentTarget) }, 'Retry processing'),
     c.progress && c.pageCount && h('p', { class: 'muted small' }, `Last read: page ${c.progress.currentPage} of ${c.pageCount}`));
 }
 
@@ -72,6 +74,17 @@ export function libraryPage({ onLogout }) {
     schedulePoll();
   }
 
+  async function retry(comic, button) {
+    button.disabled = true;
+    try {
+      await rebuildCache(comic.id);
+    } catch (err) {
+      if (err.status === 401) return onLogout();
+      state.error = err.message;
+    }
+    load({ quiet: true });
+  }
+
   /** Re-fetch while anything is still in flight, but never while the tab is hidden. */
   function schedulePoll() {
     clearTimeout(pollTimer);
@@ -80,11 +93,11 @@ export function libraryPage({ onLogout }) {
       if (!root.isConnected) return;
       if (document.hidden || state.page > 1) return schedulePoll();
       load({ quiet: true });
-    }, 10_000);
+    }, 5_000);
   }
 
   function render() {
-    grid.replaceChildren(...state.items.map(comicCard));
+    grid.replaceChildren(...state.items.map((c) => comicCard(c, { onRetry: retry })));
     const filtered = state.q || state.status || state.format;
     if (state.error) {
       message.replaceChildren(h('p', { class: 'form-error', role: 'alert' }, state.error), h('button', { type: 'button', class: 'primary inline', onclick: () => load() }, 'Try again'));

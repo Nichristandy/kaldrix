@@ -23,7 +23,7 @@ const defaultClientDist = path.resolve(here, '../../client/dist');
  * Build the Express app. Kept free of side effects (no listen, no disk access
  * except reading the built client) so it can be tested with supertest.
  */
-export function createApp({ config, logger, db, queue, clientDist = defaultClientDist, rateLimitOptions }) {
+export function createApp({ config, logger, db, queue, repo, clientDist = defaultClientDist, rateLimitOptions }) {
   const app = express();
   app.disable('x-powered-by');
   // Dokploy/Traefik terminates TLS in front of the app.
@@ -73,7 +73,7 @@ export function createApp({ config, logger, db, queue, clientDist = defaultClien
   // unauthenticated callers learn nothing about the API surface.
   app.use('/api', requireAuth);
 
-  const comicsRepo = createComicsRepo(db);
+  const comicsRepo = repo ?? createComicsRepo(db);
   app.locals.comicsRepo = comicsRepo;
   const jobQueue = queue ?? new JobQueue({ concurrency: config.processingConcurrency, logger });
   app.use('/api/comics', comicsRouter({ config, repo: comicsRepo, queue: jobQueue }));

@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Router } from 'express';
+import { existsSync } from 'node:fs';
 import { z } from 'zod';
 import { HttpError } from '../middleware/errorHandler.js';
 import { resolveInside } from '../utils/paths.js';
@@ -98,10 +99,49 @@ export function comicsRouter({ config, repo, queue }) {
     }
   });
 
-  router.get('/:comicId', (req, res) => {
-    const row = UUID.test(req.params.comicId) ? repo.get(req.params.comicId) : undefined;
+  const findComic = (id) => {
+    const row = UUID.test(id) ? repo.get(id) : undefined;
     if (!row) throw new HttpError(404, 'NOT_FOUND', 'Comic not found.');
-    res.json({ comic: toDto(row) });
+    return row;
+  };
+  const sendStored = (res, relativePath, headers) => {
+    const abs = resolveInside(config.storage.root, relativePath); // never leaves the storage root
+    if (!existsSync(abs)) throw new HttpError(404, 'NOT_FOUND', 'File not found.');
+    res.sendFile(abs, { dotfiles: 'deny', cacheControl: false, headers });
+  };
+
+  router.get('/:comicId', (req, res) => {
+    res.json({ comic: toDto(findComic(req.params.comicId)) });
+  });
+
+  router.get('/:comicId/cover', (req, res) => {
+    const row = findComic(req.params.comicId);
+    if (!row.cover_path) throw new HttpError(404, 'NOT_FOUND', 'This comic has no cover yet.');
+    // Clients add ?v=<updatedAt>, so the URL changes whenever the cover is regenerated.
+    sendStored(res, row.cover_path, { 'Cache-Control': 'private, max-age=86400' });
+  });
+
+  // Authenticated original download; also what PDF.js reads (Range requests are supported).
+  router.get('/:comicId/original', (req, res) => {
+    const row = findComic(req.params.comicId);
+    const filename = `${row.title}.${row.source_format}`;
+    const mimes = { pdf: 'application/pdf', cbz: 'application/vnd.comicbook+zip', cbr: 'application/vnd.comicbook-rar' };
+    sendStored(res, row.original_path, {
+      'Content-Type': mimes[row.source_format],
+      'Content-Disposition': `${row.source_format === 'pdf' ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(filename)}`,
+      'Content-Security-Policy': "default-src 'none'; sandbox",
+      'Cache-Control': 'private, no-cache',
+    });
+  });
+
+  // Rebuild the cache (or retry a failed comic) from the untouched original.
+  router.post('/:comicId/rebuild-cache', (req, res) => {
+    const row = findComic(req.params.comicId);
+    if (!repo.requeue(row.id)) {
+      throw new HttpError(409, 'BUSY', 'This comic is already waiting to be processed or is being processed.');
+    }
+    queue.enqueue(row.id);
+    res.status(202).json({ comic: toDto(repo.get(row.id)) });
   });
 
   return router;

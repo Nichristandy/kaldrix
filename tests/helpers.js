@@ -8,10 +8,12 @@ import { createLogger } from '../server/src/utils/logger.js';
 import { openDatabase, runMigrations } from '../server/src/database/index.js';
 import { ensureDirectories } from '../server/src/utils/storage.js';
 import { JobQueue } from '../server/src/jobs/queue.js';
+import { createComicsRepo } from '../server/src/comics/repo.js';
+import { createProcessor } from '../server/src/processing/processor.js';
 
 export const PASSWORD = 'correct horse battery';
 
-export async function makeApp({ file = ':memory:', rateLimitOptions, env = {}, queue } = {}) {
+export async function makeApp({ file = ':memory:', rateLimitOptions, env = {}, queue, autoProcess = false } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kaldrix-test-'));
   const config = loadConfig({
     NODE_ENV: 'test',
@@ -23,12 +25,15 @@ export async function makeApp({ file = ':memory:', rateLimitOptions, env = {}, q
   const db = openDatabase(file);
   runMigrations(db);
   const logger = createLogger(config);
+  const repo = createComicsRepo(db);
+  const processor = createProcessor({ config, repo, logger });
   const app = createApp({
-    config, logger, db, rateLimitOptions, clientDist: '/nonexistent',
-    queue: queue ?? new JobQueue({ concurrency: 1, logger }),
+    config, logger, db, repo, rateLimitOptions, clientDist: '/nonexistent',
+    // Tests call `processor(id)` directly for determinism unless autoProcess is set.
+    queue: queue ?? new JobQueue({ concurrency: 1, logger, processor: autoProcess ? processor : null }),
   });
   return {
-    app, db, config,
+    app, db, config, repo, processor,
     close() {
       app.locals.sessionStore.close();
       db.close();

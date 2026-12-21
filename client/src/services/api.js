@@ -83,3 +83,9 @@ export function uploadComic(file, { onProgress, signal } = {}) {
     xhr.send(form);
   });
 }
+
+/** Re-run processing (retry a failed comic, or rebuild the cache) from the original. */
+export async function rebuildCache(id) {
+  const data = await request('POST', `/api/comics/${id}/rebuild-cache`);
+  return data.comic;
+}

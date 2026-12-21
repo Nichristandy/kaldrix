@@ -3,7 +3,7 @@
 Private, self-hosted comic library for one owner (CBR/CBZ/PDF) with a responsive PWA reader.
 Specifications live in `docs/` and are the source of truth.
 
-**Status:** Phase 2 (library and upload) done. Processing/optimization, reader and PWA come in later phases.
+**Status:** Phase 3 (processing and optimization) done. Reader (incl. PDF.js) and PWA come in later phases.
 
 ## Requirements
 - Node.js >= 22.12 (developed on 26.x; Docker image uses Node 24 on Debian bookworm-slim)
@@ -50,8 +50,18 @@ Persistent paths: `/app/data`, `/app/storage/{originals,cache,thumbnails}` (name
 - Uploads are streamed with busboy to `STORAGE_DIR/originals/.tmp`, hashed (SHA-256) and size-limited on the fly, then moved atomically to `originals/<uuid>.<ext>`. The uploaded filename is display-only.
 - Format is detected from file content (ZIP, RAR4/RAR5, PDF). A mislabeled file (e.g. RAR named `.cbz`) is stored under its real format.
 - Exact duplicates (same SHA-256) are rejected with `409 DUPLICATE_COMIC`.
-- New comics are `queued`. **Processing arrives in Phase 3**; until then they stay `queued` (the bounded job queue exists but has no processor).
-- Not yet implemented (later phases): cover images, delete, rebuild cache, page/cover/original endpoints.
+- New comics are `queued`, then processed in the background by a bounded queue (`PROCESSING_CONCURRENCY`, default 1).
+- Not yet implemented (later phases): delete, page endpoint, reader.
+
+## Processing (Phase 3)
+- **CBZ** (yauzl) and **CBR** (node-unrar-js, WASM) are inspected before extraction. The whole archive is rejected for path traversal (`..`, absolute, drive letters, backslash tricks), symbolic links, password protection, duplicate names, or when limits are exceeded (`ARCHIVE_MAX_ENTRIES`, `ARCHIVE_MAX_UNCOMPRESSED_MB`, `ARCHIVE_MAX_PAGE_MB`). Archive entry names are never used as file paths: pages are written under generated names.
+- Pages are sorted naturally (`2` before `10`, across folders); non-images, `__MACOSX` and dotfiles are ignored.
+- Each page becomes WebP (quality 88, original pixel dimensions, EXIF orientation applied, metadata stripped). The source page is kept instead when it is already WebP, when a side exceeds WebP's 16383 px limit (very tall strips), or when WebP would be larger. TIFF becomes WebP (or PNG if too large).
+- Output goes to `cache/<id>/00001.webp…`; the cover to `thumbnails/<id>.webp` (max 400 px wide). Work happens in per-job temp dirs and is moved into place atomically; a failed rebuild keeps the previous cache.
+- **PDF** is rendered in the browser with PDF.js (reader in Phase 4). The server only validates it and reads the page count (pdfjs-dist); PDFs have no cover image yet.
+- Failed comics keep their original. Retry or rebuild with `POST /api/comics/:id/rebuild-cache` (the library shows "Retry processing" on failed cards).
+- `GET /api/comics/:id/cover` and `GET /api/comics/:id/original` (authenticated, supports Range requests).
+- Compare WebP settings on your own pages: `node tools/compare-quality.js <folder-of-pages>` (sizes and PSNR for several qualities and lossless).
 
 ## Notes
 - Debian-based Node image chosen over Alpine: Sharp and RAR extraction (Phase 3) target glibc.

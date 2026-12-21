@@ -4,6 +4,8 @@ import { ensureDirectories } from './utils/storage.js';
 import { createApp } from './app.js';
 import { openDatabase, runMigrations } from './database/index.js';
 import { JobQueue } from './jobs/queue.js';
+import { createComicsRepo } from './comics/repo.js';
+import { createProcessor } from './processing/processor.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -22,12 +24,16 @@ const db = openDatabase(config.databaseFile);
 const applied = runMigrations(db);
 if (applied.length) logger.info({ migrations: applied }, 'applied database migrations');
 
-// Phase 3 supplies the processor; until then comics stay `queued`.
-const queue = new JobQueue({ concurrency: config.processingConcurrency, logger });
-const app = createApp({ config, logger, db, queue });
-const interrupted = app.locals.comicsRepo.resetInterrupted();
+const repo = createComicsRepo(db);
+const queue = new JobQueue({
+  concurrency: config.processingConcurrency,
+  processor: createProcessor({ config, repo, logger }),
+  logger,
+});
+const app = createApp({ config, logger, db, queue, repo });
+const interrupted = repo.resetInterrupted();
 if (interrupted) logger.warn({ interrupted }, 'requeued comics interrupted by a restart');
-for (const id of app.locals.comicsRepo.queuedIds()) queue.enqueue(id);
+for (const id of repo.queuedIds()) queue.enqueue(id);
 const server = app.listen(config.port, config.host, () => {
   logger.info({ host: config.host, port: config.port, env: config.nodeEnv }, 'Kaldrix listening');
 });

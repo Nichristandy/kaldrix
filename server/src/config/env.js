@@ -22,9 +22,19 @@ const schema = z
     IMAGE_FORMAT: z.enum(['webp']).default('webp'),
     IMAGE_QUALITY: z.coerce.number().int().min(1).max(100).default(88),
     PRESERVE_IMAGE_DIMENSIONS: booleanString('true'),
+    ARCHIVE_MAX_ENTRIES: z.coerce.number().int().min(1).max(1_000_000).default(20000),
+    ARCHIVE_MAX_UNCOMPRESSED_MB: z.coerce.number().int().min(1).max(1_000_000).default(4096),
+    ARCHIVE_MAX_PAGE_MB: z.coerce.number().int().min(1).max(10240).default(128),
     PROCESSING_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(1),
   })
   .superRefine((env, ctx) => {
+    if (env.PRESERVE_IMAGE_DIMENSIONS === false) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PRESERVE_IMAGE_DIMENSIONS'],
+        message: 'must be true: resizing pages is not supported yet',
+      });
+    }
     if (env.NODE_ENV === 'production') {
       if (!env.SESSION_SECRET || env.SESSION_SECRET.length < 32) {
         ctx.addIssue({
@@ -65,6 +75,8 @@ export function loadConfig(source = process.env) {
       root: storageDir,
       originals: path.join(storageDir, 'originals'),
       // Same volume as originals so finished uploads can be moved with an atomic rename.
+      // Per-job scratch space on the cache volume so finished output moves in with an atomic rename.
+      cacheTmp: path.join(storageDir, 'cache', '.tmp'),
       uploadTmp: path.join(storageDir, 'originals', '.tmp'),
       cache: path.join(storageDir, 'cache'),
       thumbnails: path.join(storageDir, 'thumbnails'),
@@ -74,6 +86,11 @@ export function loadConfig(source = process.env) {
       format: env.IMAGE_FORMAT,
       quality: env.IMAGE_QUALITY,
       preserveDimensions: env.PRESERVE_IMAGE_DIMENSIONS,
+    }),
+    archiveLimits: Object.freeze({
+      maxEntries: env.ARCHIVE_MAX_ENTRIES,
+      maxTotalBytes: env.ARCHIVE_MAX_UNCOMPRESSED_MB * 1024 * 1024,
+      maxPageBytes: env.ARCHIVE_MAX_PAGE_MB * 1024 * 1024,
     }),
     processingConcurrency: env.PROCESSING_CONCURRENCY,
   });

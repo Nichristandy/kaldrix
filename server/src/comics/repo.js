@@ -15,6 +15,7 @@ export function toDto(row) {
     status: row.status,
     pageCount: row.page_count,
     sizeBytes: row.original_size_bytes,
+    hasCover: Boolean(row.cover_path),
     processingError: row.status === 'failed' ? row.processing_error : null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -60,6 +61,37 @@ export function createComicsRepo(db) {
         .all(...params, limit, (page - 1) * limit);
       return { rows, total };
     },
+
+    markProcessing: (id) =>
+      db.prepare("UPDATE comics SET status = 'processing', processing_error = NULL, updated_at = ? WHERE id = ?")
+        .run(new Date().toISOString(), id),
+
+    markFailed: (id, message) =>
+      db.prepare("UPDATE comics SET status = 'failed', processing_error = ?, updated_at = ? WHERE id = ?")
+        .run(message, new Date().toISOString(), id),
+
+    /** Replace page rows and flip to `ready` in one transaction. */
+    completeProcessing: db.transaction((id, r) => {
+      db.prepare('DELETE FROM comic_pages WHERE comic_id = ?').run(id);
+      const insertPage = db.prepare(`INSERT INTO comic_pages
+        (comic_id, page_number, relative_path, mime_type, width, height, size_bytes)
+        VALUES (?, ?, ?, ?, ?, ?, ?)`);
+      for (const p of r.pages) {
+        insertPage.run(id, p.pageNumber, p.relativePath, p.mimeType, p.width, p.height, p.sizeBytes);
+      }
+      db.prepare(`UPDATE comics SET status = 'ready', page_count = ?, cover_path = ?, cache_path = ?,
+        processing_error = NULL, processing_version = ?, optimization_format = ?, optimization_quality = ?,
+        updated_at = ? WHERE id = ?`)
+        .run(r.pageCount, r.coverPath, r.cachePath, r.version, r.pages.length ? r.format : null,
+          r.pages.length ? r.quality : null, new Date().toISOString(), id);
+    }),
+
+    pages: (id) => db.prepare('SELECT * FROM comic_pages WHERE comic_id = ? ORDER BY page_number').all(id),
+
+    /** Only finished comics (ready or failed) can be queued again. Returns true if queued. */
+    requeue: (id) =>
+      db.prepare("UPDATE comics SET status = 'queued', processing_error = NULL, updated_at = ? WHERE id = ? AND status IN ('ready', 'failed')")
+        .run(new Date().toISOString(), id).changes > 0,
 
     /** After a crash, comics stuck mid-processing go back to the queue. */
     resetInterrupted() {

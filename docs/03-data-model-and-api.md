@@ -173,3 +173,11 @@ Do not reveal database paths, environment variables, or internal diagnostics.
 - `comics.original_path` is relative to `STORAGE_DIR` (`originals/<id>.<ext>`). Partial uploads live in `originals/.tmp` (same volume, so the final move is an atomic rename) and are purged on startup.
 - `reading_progress` is created in migration 002 so the library can show last-read info; its routes arrive in Phase 4. `comic_pages` arrives with Phase 3.
 - Node's request timeout is disabled so large uploads on slow links can finish; the upload route is only reachable after authentication.
+
+## 10. Implementation notes (Phase 3)
+- Migration 003 adds `comic_pages` (`relative_path` is relative to `STORAGE_DIR`, e.g. `cache/<comicId>/00001.webp`). PDFs have no page rows; the reader uses PDF.js on `/original`.
+- `POST /api/comics/:id/rebuild-cache` returns 202 and queues a comic that is `ready` or `failed`; 409 `BUSY` otherwise. It replaces the cache atomically and never touches the original.
+- `GET /api/comics/:id/cover` (404 until a cover exists) and `GET /api/comics/:id/original` (inline for PDF, attachment otherwise; `Content-Security-Policy: sandbox`; Range supported).
+- Comic DTO gains `hasCover`. Processing failures expose a short, safe `processingError`; details go to the server log.
+- New env vars: `ARCHIVE_MAX_ENTRIES`, `ARCHIVE_MAX_UNCOMPRESSED_MB`, `ARCHIVE_MAX_PAGE_MB`. `PRESERVE_IMAGE_DIMENSIONS=false` is rejected at startup until resizing exists.
+- Each storage directory is a separate Docker volume and `rename()` cannot cross volumes, so temp files live on the destination volume (`originals/.tmp`, `cache/.tmp`, hidden staging files in `thumbnails/`).

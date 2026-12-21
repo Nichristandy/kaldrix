@@ -76,3 +76,8 @@ select { min-height: 44px; padding: 0 0.5rem; font: inherit; color: var(--text);
 progress { width: 100%; height: 0.75rem; margin-top: 1rem; }
 [hidden] { display: none !important; }
 .library { text-align: left; }
+
+/* Phase 3: covers and retry */
+.cover { overflow: hidden; }
+.cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.small-btn { min-height: 36px; padding: 0 0.75rem; margin: 0.25rem 0 0; font-size: 0.85rem; }
